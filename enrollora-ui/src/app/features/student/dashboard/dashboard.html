@@ -1,78 +1,103 @@
+
 <div class="dashboard-page">
-  <div class="dashboard-heading">
+
+  <!-- Welcome Header -->
+
+  <header class="dashboard-heading">
     <div>
       <span class="eyebrow">STUDENT PORTAL</span>
-      <h1>Welcome back</h1>
-      <p>Here is a quick overview of your learning activity.</p>
+      <h1>Welcome back!</h1>
+      <p>Keep track of your courses and learning activity.</p>
     </div>
-    <span class="live-status"><span></span> Learning Dashboard</span>
-  </div>
+
+    <span class="live-status">
+      <span></span>
+      Learning Dashboard
+    </span>
+  </header>
 
   @if (isLoading()) {
     <div class="loading-state">
       <div class="loader"></div>
-      <p>Loading dashboard...</p>
+      <p>Loading your dashboard...</p>
     </div>
   } @else {
+
     @if (courseError() || enrollmentError()) {
-      <div class="alert error-alert">
+      <div class="error-alert">
         <span>⚠</span>
-        {{ courseError() || enrollmentError() }}
-        <button class="retry-btn" (click)="loadDashboard()">Try Again</button>
+        <p>{{ courseError() || enrollmentError() }}</p>
+        <button class="retry-btn" (click)="loadDashboard()">
+          Try Again
+        </button>
       </div>
     }
 
-    <div class="summary-grid">
+    <!-- Summary Statistics -->
+
+    <section class="summary-grid">
+
       <article class="summary-card purple">
         <div class="summary-icon">▤</div>
-        <div>
+        <div class="summary-content">
           <span>Available Courses</span>
           <h2>{{ availableCourseCount() }}</h2>
-          <small>Courses open for enrollment</small>
+          <small>Open for enrollment</small>
         </div>
       </article>
 
       <article class="summary-card green">
         <div class="summary-icon">✓</div>
-        <div>
+        <div class="summary-content">
           <span>Active Enrollments</span>
           <h2>{{ activeEnrollmentCount() }}</h2>
-          <small>Your active registrations</small>
+          <small>Currently active</small>
         </div>
       </article>
 
       <article class="summary-card orange">
         <div class="summary-icon">▣</div>
-        <div>
+        <div class="summary-content">
           <span>Total Enrollments</span>
           <h2>{{ totalEnrollmentCount() }}</h2>
-          <small>Your enrollment records</small>
+          <small>All your registrations</small>
         </div>
       </article>
 
       <article class="summary-card blue">
         <div class="summary-icon">♙</div>
-        <div>
+        <div class="summary-content">
           <span>Open Seats</span>
           <h2>{{ openSeatCount() }}</h2>
           <small>Across available courses</small>
         </div>
       </article>
-    </div>
 
-    <div class="dashboard-grid">
-      <section class="panel recent-panel">
+    </section>
+
+    <!-- Main Dashboard Content -->
+
+    <section class="dashboard-grid">
+
+      <!-- Recent Enrollments -->
+
+      <div class="panel recent-panel">
+
         <div class="panel-header">
           <div>
             <h2>Recent Enrollments</h2>
-            <p>Your latest course registrations</p>
+            <p>Keep track of your latest registrations</p>
           </div>
-          <a routerLink="/student/enrollments">View All</a>
+
+          <a routerLink="/student/enrollments" class="view-link">
+            View All <span>→</span>
+          </a>
         </div>
 
         @if (enrollmentError()) {
           <div class="panel-empty">
             <span>⚠</span>
+            <h3>Unable to load enrollments</h3>
             <p>{{ enrollmentError() }}</p>
           </div>
         } @else if (recentEnrollments().length === 0) {
@@ -80,19 +105,29 @@
             <span>🎓</span>
             <h3>No enrollments yet</h3>
             <p>Enroll in a course to begin your learning journey.</p>
-            <a class="primary-link" routerLink="/student/courses">Browse Courses</a>
+
+            <a class="primary-link" routerLink="/student/courses">
+              Browse Courses
+            </a>
           </div>
         } @else {
           <div class="enrollment-list">
+
             @for (enrollment of recentEnrollments(); track enrollment.enrollmentId) {
               <article class="enrollment-row">
+
                 <div class="course-avatar">
                   {{ enrollment.courseName.charAt(0).toUpperCase() }}
                 </div>
+
                 <div class="enrollment-main">
                   <strong>{{ enrollment.courseName }}</strong>
-                  <small>{{ enrollment.enrolledAt | date: 'dd MMM yyyy' }}</small>
+                  <small>
+                    Enrolled on
+                    {{ enrollment.enrolledAt | date: 'dd MMM yyyy' }}
+                  </small>
                 </div>
+
                 <span
                   class="status-badge"
                   [class.active]="isActiveEnrollment(enrollment.status)"
@@ -100,24 +135,34 @@
                 >
                   {{ statusLabel(enrollment.status) }}
                 </span>
+
               </article>
             }
+
           </div>
         }
-      </section>
 
-      <section class="panel courses-panel">
+      </div>
+
+      <!-- Courses to Explore -->
+
+      <div class="panel courses-panel">
+
         <div class="panel-header">
           <div>
             <h2>Courses to Explore</h2>
-            <p>Popular active options</p>
+            <p>Discover available learning opportunities</p>
           </div>
-          <a routerLink="/student/courses">Browse</a>
+
+          <a routerLink="/student/courses" class="view-link">
+            Browse <span>→</span>
+          </a>
         </div>
 
         @if (courseError()) {
           <div class="panel-empty">
             <span>⚠</span>
+            <h3>Unable to load courses</h3>
             <p>{{ courseError() }}</p>
           </div>
         } @else if (availableCourses().length === 0) {
@@ -128,40 +173,79 @@
           </div>
         } @else {
           <div class="course-list">
+
             @for (course of availableCourses(); track course.courseId) {
               <article class="course-row">
-                <div>
-                  <strong>{{ course.courseName }}</strong>
-                  <small>{{ course.duration }} · ₹{{ course.fees | number: '1.0-2' }}</small>
+
+                <div class="course-row-main">
+                  <div class="course-avatar small-avatar">
+                    {{ course.courseName.charAt(0).toUpperCase() }}
+                  </div>
+
+                  <div class="course-info">
+                    <strong>{{ course.courseName }}</strong>
+                    <small>
+                      {{ course.duration }} · ₹{{ course.fees | number: '1.0-2' }}
+                    </small>
+                  </div>
                 </div>
-                <span [class.low]="course.availableSeats <= 5">
+
+                <span
+                  class="seat-badge"
+                  [class.low]="course.availableSeats <= 5"
+                >
                   {{ course.availableSeats }} seats
                 </span>
+
               </article>
             }
+
           </div>
         }
-      </section>
-    </div>
 
-    <section class="quick-actions">
-      <a routerLink="/student/courses" class="action-card purple-action">
-        <div class="action-icon">▤</div>
-        <div>
-          <strong>Find a Course</strong>
-          <span>Explore available courses</span>
-        </div>
-        <b>→</b>
-      </a>
+      </div>
 
-      <a routerLink="/student/enrollments" class="action-card coral-action">
-        <div class="action-icon">▣</div>
-        <div>
-          <strong>My Enrollments</strong>
-          <span>Review your registrations</span>
-        </div>
-        <b>→</b>
-      </a>
     </section>
+
+    <!-- Quick Actions -->
+
+    <section class="quick-actions-section">
+
+      <div class="section-heading">
+        <div>
+          <h2>Quick Actions</h2>
+          <p>Access your student activities</p>
+        </div>
+      </div>
+
+      <div class="quick-actions">
+
+        <a routerLink="/student/courses" class="action-card purple-action">
+          <div class="action-icon">▤</div>
+
+          <div class="action-content">
+            <strong>Find a Course</strong>
+            <span>Explore and enroll in available courses</span>
+          </div>
+
+          <b>→</b>
+        </a>
+
+        <a routerLink="/student/enrollments" class="action-card coral-action">
+          <div class="action-icon">▣</div>
+
+          <div class="action-content">
+            <strong>My Enrollments</strong>
+            <span>View and manage your registrations</span>
+          </div>
+
+          <b>→</b>
+        </a>
+
+      </div>
+
+    </section>
+
   }
+
 </div>
