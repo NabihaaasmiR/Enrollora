@@ -1,6 +1,6 @@
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
 import { CourseListComponent } from './course-list';
@@ -85,20 +85,6 @@ describe('CourseListComponent', () => {
     }
 
     element.click();
-    fixture.detectChanges();
-  };
-
-  const setInput = (selector: string, value: string): void => {
-    const element = fixture.nativeElement.querySelector(
-      selector
-    ) as HTMLInputElement;
-
-    if (!element) {
-      throw new Error(`Input not found: ${selector}`);
-    }
-
-    element.value = value;
-    element.dispatchEvent(new Event('input'));
     fixture.detectChanges();
   };
 
@@ -197,18 +183,18 @@ describe('CourseListComponent', () => {
     component.isLoading.set(true);
     fixture.detectChanges();
 
-    expect(
-      fixture.nativeElement.textContent
-    ).toContain('Loading courses...');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Loading courses...'
+    );
   });
 
   it('should display course error state', () => {
     component.errorMessage.set('Unable to load courses.');
     fixture.detectChanges();
 
-    expect(
-      fixture.nativeElement.textContent
-    ).toContain('Unable to load courses.');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Unable to load courses.'
+    );
   });
 
   it('should retry loading courses from error state', () => {
@@ -229,9 +215,9 @@ describe('CourseListComponent', () => {
     component.totalRecords.set(0);
     fixture.detectChanges();
 
-    expect(
-      fixture.nativeElement.textContent
-    ).toContain('No courses found');
+    expect(fixture.nativeElement.textContent).toContain(
+      'No courses found'
+    );
   });
 
   it('should clear filters from the empty state', () => {
@@ -287,8 +273,16 @@ describe('CourseListComponent', () => {
     expect(component.filters.sortOrder).toBe('asc');
   });
 
-  it('should update search filter through the template', () => {
-    setInput('#courseSearch', 'Angular');
+  it('should update search filter through the template', async () => {
+    const input = fixture.nativeElement.querySelector(
+      '#courseSearch'
+    ) as HTMLInputElement;
+
+    input.value = 'Angular';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+
+    await fixture.whenStable();
+    fixture.detectChanges();
 
     expect(component.filters.search).toBe('Angular');
   });
@@ -334,6 +328,63 @@ describe('CourseListComponent', () => {
     expect(resetButton.disabled).toBe(true);
   });
 
+  it('should update all filter controls through ngModel', async () => {
+    const setInput = async (
+      selector: string,
+      value: string
+    ): Promise<void> => {
+      const element = fixture.nativeElement.querySelector(
+        selector
+      ) as HTMLInputElement;
+
+      expect(element).toBeTruthy();
+
+      element.value = value;
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    const setSelect = async (
+      selector: string,
+      index: number
+    ): Promise<void> => {
+      const element = fixture.nativeElement.querySelector(
+        selector
+      ) as HTMLSelectElement;
+
+      expect(element).toBeTruthy();
+
+      element.selectedIndex = index;
+      element.dispatchEvent(new Event('change', { bubbles: true }));
+
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    await setInput('#courseSearch', 'Angular');
+    await setInput('#minFees', '1000');
+    await setInput('#maxFees', '5000');
+    await setInput('#minCapacity', '10');
+    await setInput('#maxCapacity', '50');
+
+    await setSelect('#courseStatus', 2);
+    await setSelect('#availability', 1);
+    await setSelect('#sortBy', 1);
+    await setSelect('#sortOrder', 1);
+
+    expect(component.filters.search).toBe('Angular');
+    expect(component.filters.minFees).toBe(1000);
+    expect(component.filters.maxFees).toBe(5000);
+    expect(component.filters.minCapacity).toBe(10);
+    expect(component.filters.maxCapacity).toBe(50);
+    expect(component.filters.isActive).toBe(false);
+    expect(component.filters.availability).toBe('available');
+    expect(component.filters.sortBy).toBe('fees');
+    expect(component.filters.sortOrder).toBe('desc');
+  });
+
   // --------------------------------------------------
   // Add and edit modal
   // --------------------------------------------------
@@ -360,9 +411,9 @@ describe('CourseListComponent', () => {
     click('.btn-add');
 
     expect(component.isModalOpen()).toBe(true);
-    expect(
-      fixture.nativeElement.textContent
-    ).toContain('Add New Course');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Add New Course'
+    );
   });
 
   it('should open edit modal with selected course details', () => {
@@ -447,6 +498,89 @@ describe('CourseListComponent', () => {
     click('.modal-backdrop');
 
     expect(component.isModalOpen()).toBe(false);
+  });
+
+  it('should update all course form controls through ngModel', async () => {
+    component.openAddModal();
+    fixture.detectChanges();
+
+    await fixture.whenStable();
+
+    const setInput = async (
+      selector: string,
+      value: string
+    ): Promise<void> => {
+      const element = fixture.nativeElement.querySelector(
+        selector
+      ) as HTMLInputElement;
+
+      expect(element).toBeTruthy();
+
+      element.value = value;
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    await setInput('#courseName', 'Full Stack Development');
+    await setInput('#duration', '6 Months');
+    await setInput('#capacity', '60');
+    await setInput('#fees', '25000');
+
+    const checkbox = fixture.nativeElement.querySelector(
+      'input[name="isActive"]'
+    ) as HTMLInputElement;
+
+    expect(checkbox).toBeTruthy();
+
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.formModel.courseName).toBe('Full Stack Development');
+    expect(component.formModel.duration).toBe('6 Months');
+    expect(component.formModel.capacity).toBe(60);
+    expect(component.formModel.fees).toBe(25000);
+    expect(component.formModel.isActive).toBe(false);
+  });
+
+  it('should display form error inside the course modal', () => {
+    component.openAddModal();
+    component.formError.set('Course name is required.');
+    fixture.detectChanges();
+
+    const error = fixture.nativeElement.querySelector('.form-error');
+
+    expect(error).toBeTruthy();
+    expect(error.textContent).toContain(
+      'Course name is required.'
+    );
+  });
+
+  it('should display saving state and disable modal buttons', () => {
+    component.openAddModal();
+    component.isSaving.set(true);
+    fixture.detectChanges();
+
+    const closeButton = fixture.nativeElement.querySelector(
+      '.btn-close'
+    ) as HTMLButtonElement;
+
+    const cancelButton = fixture.nativeElement.querySelector(
+      '.modal-actions .btn-secondary'
+    ) as HTMLButtonElement;
+
+    const saveButton = fixture.nativeElement.querySelector(
+      '.modal-actions .btn-add'
+    ) as HTMLButtonElement;
+
+    expect(saveButton.textContent).toContain('Saving...');
+    expect(closeButton.disabled).toBe(true);
+    expect(cancelButton.disabled).toBe(true);
+    expect(saveButton.disabled).toBe(true);
   });
 
   // --------------------------------------------------
@@ -731,15 +865,11 @@ describe('CourseListComponent', () => {
     component.courses.set([mockInactiveCourse]);
     fixture.detectChanges();
 
-    expect(
-      fixture.nativeElement.textContent
-    ).toContain('Inactive');
+    expect(fixture.nativeElement.textContent).toContain('Inactive');
   });
 
   it('should display active course status', () => {
-    expect(
-      fixture.nativeElement.textContent
-    ).toContain('Active');
+    expect(fixture.nativeElement.textContent).toContain('Active');
   });
 
   it('should display course summary values', () => {
@@ -775,6 +905,76 @@ describe('CourseListComponent', () => {
     const badge = fixture.nativeElement.querySelector('.seats-badge');
 
     expect(badge.classList.contains('no-seats')).toBe(true);
+  });
+
+  it('should display deactivating state while request is pending', () => {
+    const pendingRequest = new Subject<{ message: string }>();
+
+    courseService.deactivateCourse.mockReturnValue(pendingRequest);
+
+    component.deactivateCourse(mockCourse);
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector(
+      '.btn-deactivate'
+    ) as HTMLButtonElement;
+
+    expect(component.deactivatingCourseId()).toBe(1);
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toContain('Deactivating...');
+
+    pendingRequest.next({ message: 'Success' });
+    pendingRequest.complete();
+    fixture.detectChanges();
+
+    expect(component.deactivatingCourseId()).toBeNull();
+  });
+
+  it('should display inactive styling for inactive courses', () => {
+    component.courses.set([mockInactiveCourse]);
+    fixture.detectChanges();
+
+    const status = fixture.nativeElement.querySelector(
+      '.status-badge'
+    ) as HTMLElement;
+
+    const deactivateButton = fixture.nativeElement.querySelector(
+      '.btn-deactivate'
+    ) as HTMLButtonElement;
+
+    expect(status.classList.contains('inactive')).toBe(true);
+    expect(status.classList.contains('active')).toBe(false);
+    expect(deactivateButton.disabled).toBe(true);
+  });
+
+  it('should display active styling for active courses', () => {
+    component.courses.set([mockCourse]);
+    fixture.detectChanges();
+
+    const status = fixture.nativeElement.querySelector(
+      '.status-badge'
+    ) as HTMLElement;
+
+    expect(status.classList.contains('active')).toBe(true);
+    expect(status.classList.contains('inactive')).toBe(false);
+  });
+
+  it('should show zero progress width when course capacity is zero', () => {
+    component.courses.set([
+      {
+        ...mockCourse,
+        capacity: 0,
+        enrolledCount: 0,
+      },
+    ]);
+
+    fixture.detectChanges();
+
+    const progress = fixture.nativeElement.querySelector(
+      '.progress-fill'
+    ) as HTMLElement;
+
+    expect(progress.style.width).toBe('0%');
   });
 
   // --------------------------------------------------
@@ -859,8 +1059,47 @@ describe('CourseListComponent', () => {
     expect(button.disabled).toBe(true);
   });
 
+  it('should hide course pagination while loading', () => {
+    component.isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('.pagination')
+    ).toBeNull();
+  });
+
+  it('should hide course pagination when an error exists', () => {
+    component.errorMessage.set('Unable to load courses.');
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('.pagination')
+    ).toBeNull();
+  });
+
+  it('should hide course pagination when there are no records', () => {
+    component.totalRecords.set(0);
+    component.courses.set([]);
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('.pagination')
+    ).toBeNull();
+  });
+
+  it('should show course pagination when records are available', () => {
+    component.isLoading.set(false);
+    component.errorMessage.set('');
+    component.totalRecords.set(25);
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('.pagination')
+    ).toBeTruthy();
+  });
+
   // --------------------------------------------------
-  // Course enrollments modal
+  // Course-wise enrollment modal
   // --------------------------------------------------
 
   it('should open course enrollment modal', () => {
@@ -954,9 +1193,9 @@ describe('CourseListComponent', () => {
     component.isLoadingEnrollments.set(true);
     fixture.detectChanges();
 
-    expect(
-      fixture.nativeElement.textContent
-    ).toContain('Loading enrolled students...');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Loading enrolled students...'
+    );
   });
 
   it('should display enrollment error state', () => {
@@ -964,9 +1203,9 @@ describe('CourseListComponent', () => {
     component.enrollmentError.set('Unable to load enrollments.');
     fixture.detectChanges();
 
-    expect(
-      fixture.nativeElement.textContent
-    ).toContain('Unable to load enrollments.');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Unable to load enrollments.'
+    );
   });
 
   it('should retry enrollment loading from error state', () => {
@@ -991,9 +1230,9 @@ describe('CourseListComponent', () => {
     component.enrollmentError.set('');
     fixture.detectChanges();
 
-    expect(
-      fixture.nativeElement.textContent
-    ).toContain('No enrollments yet');
+    expect(fixture.nativeElement.textContent).toContain(
+      'No enrollments yet'
+    );
   });
 
   it('should display enrolled student information', () => {
@@ -1109,6 +1348,32 @@ describe('CourseListComponent', () => {
     click('.enrollment-pagination button:last-child');
 
     expect(component.enrollmentPage()).toBe(2);
+  });
+
+  it('should disable previous enrollment page button on first page', () => {
+    component.openCourseEnrollments(mockCourse);
+    component.enrollmentPage.set(1);
+    component.enrollmentTotalPages.set(2);
+    fixture.detectChanges();
+
+    const previousButton = fixture.nativeElement.querySelector(
+      '.enrollment-pagination button:first-child'
+    ) as HTMLButtonElement;
+
+    expect(previousButton.disabled).toBe(true);
+  });
+
+  it('should disable next enrollment page button on last page', () => {
+    component.openCourseEnrollments(mockCourse);
+    component.enrollmentPage.set(2);
+    component.enrollmentTotalPages.set(2);
+    fixture.detectChanges();
+
+    const nextButton = fixture.nativeElement.querySelector(
+      '.enrollment-pagination button:last-child'
+    ) as HTMLButtonElement;
+
+    expect(nextButton.disabled).toBe(true);
   });
 
   it('should close enrollment modal and reset enrollment state', () => {
